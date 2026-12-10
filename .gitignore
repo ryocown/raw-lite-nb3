@@ -1,0 +1,53 @@
+# Secrets & environments
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+
+# Working data & outputs
+data/
+output/
+out/
+
+# Raw & photo assets (blocked by default; only explicitly allowed in docs/assets/)
+*.ARW
+*.arw
+*.CR2
+*.cr2
+*.CR3
+*.cr3
+*.NEF
+*.nef
+*.RAF
+*.raf
+*.ORF
+*.orf
+*.RW2
+*.rw2
+*.DNG
+*.dng
+*.tif
+*.tiff
+*.TIF
+*.TIFF
+*.jpg
+*.jpeg
+*.JPG
+*.JPEG
+*.png
+*.PNG
+*.webp
+*.bin
+!docs/assets/**
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

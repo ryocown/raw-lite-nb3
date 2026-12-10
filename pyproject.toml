@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "raw-lite-nb3"
+version = "0.1.0"
+description = "Reconstruct Lightroom-ready 32-bit float Linear DNGs from 8-bit JPEGs via Nano Banana 3 exposure bracketing, optical flow, and empirical curve calibration."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+dependencies = [
+    "google-genai>=1.0.0",
+    "opencv-python-headless>=4.9.0",
+    "numpy>=1.26.0",
+    "scipy>=1.12.0",
+    "tifffile>=2024.1.0",
+    "pillow>=10.0.0",
+    "rawpy>=0.20.0",
+    "python-dotenv>=1.0.0",
+]
+
+[project.scripts]
+raw-lite = "raw_lite.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["raw_lite*"]

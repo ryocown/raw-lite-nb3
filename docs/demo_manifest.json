@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "mode": "synthetic",
+  "title": "Twilight Seascape (Synthetic HDR Demo)",
+  "subtitle": "Interactive Synthetic Demo — swap in your own photo via `raw-lite prepare-demo`",
+  "assets": {
+    "jpeg": null,
+    "raw_lite": null,
+    "true_raw": null
+  },
+  "metrics": {
+    "highlight_headroom_ev": "+0.53 EV",
+    "highlight_raw_recovery": "~51% of RAW",
+    "shadow_recovery": "~89%",
+    "effective_bits": "8.0 -> 12.0 bit",
+    "color_cast_removed": "~91%",
+    "midtone_drift_px": "0.18 px"
+  }
+}

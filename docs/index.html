@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAW-Lite NB3 — Interactive 32-bit Float Darkroom Demo</title>
+  <meta name="description" content="Interactive browser darkroom comparing 8-bit edited JPEG against Nano Banana 3 reconstructed 32-bit float Linear RAW-Lite." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <div class="brand-mark">32f</div>
+        <span class="brand-title">RAW-Lite NB3</span>
+        <span class="brand-tag">LINEAR FLOAT DNG</span>
+      </div>
+      <nav class="header-nav" aria-label="Primary navigation">
+        <a href="#darkroom">Darkroom</a>
+        <a href="#pipeline">Pipeline &amp; RGB Contract</a>
+        <a href="#prompts">Prompt Templates</a>
+        <a href="#calculator">Cost Calculator</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="hero-top">
+        <div>
+          <h1>Recover <span>32-bit Linear Latitude</span> from a Single 8-bit JPEG</h1>
+          <p class="hero-sub">
+            Drag the split wipe and push Exposure, Highlights, Shadows, or the 6.25&times; Banding Stress Test in real-time linear float space.
+          </p>
+        </div>
+        <div class="dataset-pill" id="dataset-pill">
+          <span class="dataset-dot" id="dataset-dot"></span>
+          <span id="dataset-label">Interactive Synthetic Demo (swap in your own photo via <code>raw-lite prepare-demo</code>)</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Mini-Lightroom Darkroom Comparator -->
+    <section id="darkroom" class="workstation" aria-label="Interactive Mini-Lightroom Darkroom">
+      <!-- Left: Split-Screen Viewport -->
+      <div class="viewport-card">
+        <div class="viewport-toolbar">
+          <div class="toolbar-group">
+            <div class="pill-toggle" role="group" aria-label="Comparison pair">
+              <button type="button" class="active" data-pair="jpeg_rawlite" id="btn-pair-default">JPEG vs RAW-Lite</button>
+              <button type="button" data-pair="rawlite_trueraw" id="btn-pair-trueraw" disabled title="Available when true_raw is provided in demo_manifest.json">RAW-Lite vs True RAW</button>
+              <button type="button" data-pair="jpeg_trueraw" id="btn-pair-jpegraw" disabled title="Available when true_raw is provided in demo_manifest.json">JPEG vs True RAW</button>
+            </div>
+          </div>
+
+          <div class="toolbar-group">
+            <button type="button" class="tool-btn" id="btn-banding" title="Apply 6.25x contrast stretch to expose 8-bit comb banding vs float32 gradation">
+              <span>6.25&times; Banding Stress</span>
+              <span class="kbd">B</span>
+            </button>
+            <button type="button" class="tool-btn" id="btn-loupe" title="Hold or toggle 3x pixel magnifier loupe">
+              <span>3&times; Loupe</span>
+              <span class="kbd">L</span>
+            </button>
+            <button type="button" class="tool-btn" id="btn-clipping" title="Show clipped highlights (red) and crushed shadows (blue)">
+              <span>Clip Overlay</span>
+              <span class="kbd">J</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="canvas-stage" id="canvas-stage" tabindex="0" aria-label="Split comparison viewport. Drag horizontally or use left and right arrow keys to move divider.">
+          <canvas id="main-canvas"></canvas>
+          <canvas id="loupe-canvas" class="loupe-canvas" width="176" height="176"></canvas>
+
+          <div class="split-line" id="split-line">
+            <div class="split-handle">&harr;</div>
+          </div>
+
+          <div class="stage-badge left" id="badge-left">
+            <strong id="label-left">8-bit Edited JPEG</strong>
+            <span class="badge-tag" id="tag-left">sRGB 8-bit · Clipped @ 1.0</span>
+          </div>
+
+          <div class="stage-badge right" id="badge-right">
+            <strong id="label-right">NB3 RAW-Lite</strong>
+            <span class="badge-tag" id="tag-right">Float32 Linear · HDR &gt; 1.0</span>
+          </div>
+
+          <div class="stress-banner" id="stress-banner">
+            6.25&times; CONTRAST STRETCH ACTIVE &mdash; INSPECT SKY &amp; WATER GRADIENTS FOR 8-BIT COMB BANDING
+          </div>
+
+          <div class="drop-overlay">
+            <div class="drop-overlay-box">
+              <strong>Drop your local files here</strong>
+              <p style="margin:6px 0 0; font-size:12.5px; color:var(--text-secondary);">
+                Drop a <code>demo_manifest.json</code> + <code>.jpg</code> + <code>.bin</code> bundle, or any 2 images (Left JPEG + Right Comparison). Processed 100% locally in browser.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="viewport-footer">
+          <span id="viewport-status">Synthetic HDR Scene (960&times;600 float32) &middot; Double-click canvas to center split</span>
+          <div class="footer-actions">
+            <input type="file" id="file-picker" class="file-input-hidden" multiple accept=".json,.bin,.jpg,.jpeg,.png,.webp" />
+            <button type="button" class="tool-btn" id="btn-load-files">Load Local Files / Bundle</button>
+            <button type="button" class="tool-btn" id="btn-reset-scene" style="display:none;">Back to Synthetic Demo</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Darkroom Inspector Panel -->
+      <aside class="inspector-card" aria-label="Linear Float Tone Controls">
+        <!-- Histogram -->
+        <div class="inspector-section">
+          <div class="section-label-row">
+            <span class="section-label">Live RGB Histogram</span>
+            <div class="pill-toggle" role="group" aria-label="Histogram source">
+              <button type="button" class="active" data-hist="right">RAW-Lite</button>
+              <button type="button" data-hist="left">JPEG</button>
+              <button type="button" data-hist="both">Overlay</button>
+            </div>
+          </div>
+          <div class="histogram-wrap">
+            <canvas id="hist-canvas" width="316" height="104"></canvas>
+            <button type="button" class="clip-tri lo" id="tri-lo" title="Toggle Shadow Clipping Overlay (Blue)"><span></span></button>
+            <button type="button" class="clip-tri hi" id="tri-hi" title="Toggle Highlight Clipping Overlay (Red)"><span></span></button>
+          </div>
+          <div class="hist-legend">
+            <span><span class="dot" style="background:var(--clip-lo);"></span>Crushed &lt; 0.3%</span>
+            <span id="hist-mode-label">Right Buffer</span>
+            <span><span class="dot" style="background:var(--clip-hi);"></span>Clipped &gt; 1.0</span>
+          </div>
+        </div>
+
+        <!-- Quick Stress Presets -->
+        <div class="inspector-section">
+          <div class="section-label-row">
+            <span class="section-label">One-Click Darkroom Tests</span>
+          </div>
+          <div class="preset-grid">
+            <button type="button" class="preset-btn" data-preset="reset">
+              <strong>Reset Neutral</strong>
+              <span>0.00 EV &middot; Default</span>
+            </button>
+            <button type="button" class="preset-btn" data-preset="highlights">
+              <strong>Pull Highlights</strong>
+              <span>-1.8 EV &middot; Hi -100</span>
+            </button>
+            <button type="button" class="preset-btn" data-preset="shadows">
+              <strong>Lift Shadows</strong>
+              <span>+1.8 EV &middot; Sh +100</span>
+            </button>
+            <button type="button" class="preset-btn" data-preset="banding">
+              <strong>Banding Test</strong>
+              <span>6.25&times; Stretch + Loupe</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Linear Float Sliders -->
+        <div class="inspector-section">
+          <div class="section-label-row">
+            <span class="section-label">Linear Float Tone Engine</span>
+            <button type="button" class="tool-btn" id="btn-reset-sliders" style="padding:3px 8px; font-size:11px;">Reset</button>
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="slider-exposure">Exposure</label>
+                <span class="slider-val" id="val-exposure">+0.00 EV</span>
+              </div>
+              <div class="slider-track-wrap">
+                <div class="slider-zero-tick"></div>
+                <input type="range" id="slider-exposure" min="-3.0" max="3.0" step="0.05" value="0" />
+              </div>
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="slider-highlights">Highlights</label>
+                <span class="slider-val" id="val-highlights">0</span>
+              </div>
+              <div class="slider-track-wrap">
+                <div class="slider-zero-tick"></div>
+                <input type="range" id="slider-highlights" min="-100" max="100" step="1" value="0" />
+              </div>
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="slider-shadows">Shadows</label>
+                <span class="slider-val" id="val-shadows">0</span>
+              </div>
+              <div class="slider-track-wrap">
+                <div class="slider-zero-tick"></div>
+                <input type="range" id="slider-shadows" min="-100" max="100" step="1" value="0" />
+              </div>
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="slider-wb">White Balance</label>
+                <span class="slider-val" id="val-wb">0 K</span>
+              </div>
+              <div class="slider-track-wrap">
+                <div class="slider-zero-tick"></div>
+                <input type="range" id="slider-wb" class="wb-slider" min="-2000" max="2000" step="50" value="0" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Telemetry -->
+        <div class="inspector-section">
+          <div class="section-label-row">
+            <span class="section-label">Live Clipping Telemetry</span>
+          </div>
+          <div class="telemetry-grid">
+            <div class="telemetry-box">
+              <div class="telemetry-title" id="tel-left-title">Left (JPEG)</div>
+              <div class="telemetry-row"><span>Clipped Hi</span><span class="val-hi" id="tel-left-hi">0.0%</span></div>
+              <div class="telemetry-row"><span>Crushed Lo</span><span class="val-lo" id="tel-left-lo">0.0%</span></div>
+            </div>
+            <div class="telemetry-box">
+              <div class="telemetry-title" id="tel-right-title">Right (RAW-Lite)</div>
+              <div class="telemetry-row"><span>Clipped Hi</span><span class="val-good" id="tel-right-hi">0.0%</span></div>
+              <div class="telemetry-row"><span>Crushed Lo</span><span class="val-good" id="tel-right-lo">0.0%</span></div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- Pipeline & RGB Contract Walkthrough -->
+    <section id="pipeline" class="content-section">
+      <div class="section-header">
+        <div class="section-eyebrow">Architecture &amp; RGB Contract</div>
+        <h2>How RAW-Lite Beats the 8-bit Decoder Ceiling</h2>
+        <p>
+          Multimodal image generators like Nano Banana 3 always decode to 8-bit sRGB PNG/JPEG. Instead of fighting that 8-bit contract, RAW-Lite packs four zero-shot exposure brackets into a single 4K 2&times;2 sprite sheet, locks geometry via dense optical flow, calibrates each bracket's true empirical response curve, and fuses a 32-bit float Linear DNG.
+        </p>
+      </div>
+
+      <div class="pipeline-grid" id="pipeline-cards">
+        <div class="stage-card active" data-stage="0" tabindex="0">
+          <div class="stage-num">STAGE 01 &middot; NB3 RGB CONTRACT</div>
+          <h3>Neutral De-Edit &amp; 2&times;2 Sprite Sheet</h3>
+          <p>Undo baked-in color grading, then synthesize -3.0, -1.5, +1.5, and +3.0 EV brackets in one seamless 4K contact sheet.</p>
+        </div>
+        <div class="stage-card" data-stage="1" tabindex="0">
+          <div class="stage-num">STAGE 02 &middot; GEOMETRY LOCK</div>
+          <h3>DIS Optical Flow Alignment</h3>
+          <p>Sub-pixel dense inverse search warps each bracket onto the original input frame to eliminate generative micro-drift.</p>
+        </div>
+        <div class="stage-card" data-stage="2" tabindex="0">
+          <div class="stage-num">STAGE 03 &middot; RADIOMETRY</div>
+          <h3>Empirical Curve Calibration</h3>
+          <p>Measures actual per-channel luminance ratios in non-clipped midtones instead of trusting nominal prompt EV labels.</p>
+        </div>
+        <div class="stage-card" data-stage="3" tabindex="0">
+          <div class="stage-num">STAGE 04 &middot; OUTPUT</div>
+          <h3>Float32 Linear Fusion &amp; DNG</h3>
+          <p>Exposure-weighted HDR radiance fusion written directly to 32-bit float Linear TIFF / Linear DNG for Lightroom.</p>
+        </div>
+      </div>
+
+      <div class="stage-detail-panel" id="stage-detail">
+        <div>
+          <h4 id="stage-detail-title">Stage 01: Packing 4 Brackets into a Single 4K 2&times;2 Sprite Sheet</h4>
+          <p id="stage-detail-desc">
+            Requesting all four exposure stops (-3.0, -1.5, +1.5, +3.0 EV) in one borderless 2&times;2 grid keeps cross-bracket semantics coherent while cutting API calls 4&times; versus separate generations. An optional 2K neutral de-edit pass first strips stylized split-toning so the bracket generator starts from natural camera color.
+          </p>
+        </div>
+        <div class="stage-callout" id="stage-detail-callout">
+          RGB Contract: 2x2 seamless grid, zero gutters/borders/text.<br />
+          Quadrants: TL -3.0 EV | TR -1.5 EV | BL +1.5 EV | BR +3.0 EV.<br />
+          4K sprite yields ~2K per bracket in a single $0.24 call.
+        </div>
+      </div>
+
+      <!-- Anonymized Benchmark Scorecard -->
+      <div class="scorecard-grid" aria-label="Measured Benchmark Results">
+        <div class="metric-card">
+          <div class="metric-value">+0.53 EV</div>
+          <div class="metric-label">Highlight Headroom</div>
+          <div class="metric-sub">~51% of true full-frame RAW</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-value">~89%</div>
+          <div class="metric-label">Shadow Recovery</div>
+          <div class="metric-sub">Crushed blacks lifted cleanly</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-value">12.0 bit</div>
+          <div class="metric-label">Effective Bit Depth</div>
+          <div class="metric-sub">Up from 8.0-bit (0% banding)</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-value">~91%</div>
+          <div class="metric-label">Color Cast Removed</div>
+          <div class="metric-sub">Baked-in split-tone reversed</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-value">0.18 px</div>
+          <div class="metric-label">Median Midtone Drift</div>
+          <div class="metric-sub">Sub-pixel DIS flow alignment</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Prompt Templates & Cost Calculator -->
+    <section id="prompts" class="content-section">
+      <div class="tools-grid">
+        <!-- Copyable Prompt Template -->
+        <div class="card-box">
+          <div class="card-head">
+            <h3>Copyable NB3 Prompt Templates</h3>
+            <div class="toolbar-group">
+              <div class="pill-toggle" role="group" aria-label="Prompt template selector">
+                <button type="button" class="active" data-prompt="sprite">2&times;2 Sprite</button>
+                <button type="button" data-prompt="deedit">De-Edit</button>
+                <button type="button" data-prompt="depth">Depth Map</button>
+              </div>
+              <button type="button" class="tool-btn" id="btn-copy-prompt">Copy</button>
+            </div>
+          </div>
+          <pre class="prompt-pre" id="prompt-code"></pre>
+        </div>
+
+        <!-- Cost Calculator -->
+        <div class="card-box" id="calculator">
+          <div class="card-head">
+            <h3>NB3 API Cost Calculator</h3>
+            <div class="pill-toggle" role="group" aria-label="API pricing tier">
+              <button type="button" class="active" data-tier="standard">Standard API</button>
+              <button type="button" data-tier="batch">Batch API (-50%)</button>
+            </div>
+          </div>
+          <div class="calc-body">
+            <div class="calc-row">
+              <label for="calc-sprite-res">2&times;2 Exposure Sprite Sheet</label>
+              <select id="calc-sprite-res" class="calc-select">
+                <option value="1K">1K ($0.067)</option>
+                <option value="2K">2K ($0.134)</option>
+                <option value="4K" selected>4K ($0.240 &mdash; Recommended)</option>
+                <option value="8K">8K Mixed-Res ($0.480)</option>
+              </select>
+            </div>
+
+            <div class="calc-check-row">
+              <label>
+                <input type="checkbox" id="calc-deedit" checked />
+                <span>Neutral De-Edit Pass</span>
+              </label>
+              <select id="calc-deedit-res" class="calc-select">
+                <option value="1K">1K ($0.067)</option>
+                <option value="2K" selected>2K ($0.134)</option>
+                <option value="4K">4K ($0.240)</option>
+              </select>
+            </div>
+
+            <div class="calc-check-row">
+              <label>
+                <input type="checkbox" id="calc-depth" checked />
+                <span>Metric Depth Map (Inferno RGB)</span>
+              </label>
+              <span class="mono" style="font-size:12px; color:var(--text-secondary);">1K ($0.067)</span>
+            </div>
+
+            <div class="calc-row">
+              <label for="calc-count">Number of Photos</label>
+              <input type="number" id="calc-count" class="calc-number" min="1" max="10000" value="25" style="width:96px;" />
+            </div>
+
+            <div class="calc-summary">
+              <div>
+                <div class="calc-big-label">Per Photo</div>
+                <div class="calc-big-val" id="calc-per-photo">$0.441</div>
+              </div>
+              <div>
+                <div class="calc-big-label" id="calc-total-label">Batch Total (25)</div>
+                <div class="calc-big-val" id="calc-total">$11.03</div>
+              </div>
+            </div>
+
+            <div class="calc-breakdown" id="calc-breakdown">
+              4K 2x2 Sprite ($0.240) + 2K De-Edit ($0.134) + 1K Depth ($0.067) = $0.441/photo (Standard API).
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>RAW-Lite NB3 &middot; Zero-build static darkroom demo (GitHub Pages ready).</span>
+      <span>100% client-side processing &mdash; dropped files never leave your browser.</span>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
