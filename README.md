@@ -7,7 +7,7 @@
 [![Model: Nano Banana 3](https://img.shields.io/badge/Model-gemini--nano--banana--3-orange.svg)](#cost-breakdown)
 [![Output: 32-bit Float Linear DNG](https://img.shields.io/badge/Output-32--bit%20Float%20Linear%20DNG-green.svg)](#architecture--pipeline)
 
-> **[Launch Interactive Darkroom & BYOK Browser App (GitHub Pages)](./docs/index.html)** *(enable GitHub Pages from `/docs` on `main` to host live)* — explore the built-in synthetic HDR demo immediately, or drop any JPEG with your own Gemini API key to generate, grade, and download a real 32-bit Float Linear DNG directly in your browser with zero backend.
+> **[Launch Interactive Darkroom & BYOK Browser App (GitHub Pages)](./docs/index.html)** *(enable GitHub Pages from `/docs` on `main` to host live)* — explore the bundled CC0 1.0 Fujifilm X-T30 III 3-way HDR demo immediately, or drop any JPEG with your own Gemini API key to generate, grade, and download a real 32-bit Float Linear DNG directly in your browser with zero backend.
 
 ---
 
@@ -25,10 +25,13 @@ No Python install or server required. The static web app in `docs/` runs the ent
 
 ## Visual Comparison
 
-<!-- Drop your public-safe comparison.png here -->
-<!-- Example: ![JPEG vs RAW-Lite vs True RAW](docs/assets/comparison.png) -->
+### 0 EV Edit-Reversal & Scene-Linear Recovery
+![Original CC0 RAW vs Stylized 8-bit JPEG vs Recovered NB3 RAW-Lite](docs/assets/triptych.jpg)
 
-*Benchmark case study below: real-world stylized sunset 8-bit JPEG export vs. NB3 RAW-Lite Linear DNG vs. original unedited full-frame 14-bit RAW.*
+### Lightroom Stress-Test Matrix (0 EV, -2.5 EV Highlights, +2.5 EV Shadows)
+![3x3 Stress Test: 8-bit JPEG vs NB3 RAW-Lite vs True RAW](docs/assets/comparison.jpg)
+
+*Public CC0 1.0 benchmark: heavily stylized pink/violet 8-bit JPEG export vs. NB3 RAW-Lite 32-bit Float Linear DNG vs. original unedited Fujifilm X-T30 III 14-bit RAW ([raw.pixls.us #8769](https://raw.pixls.us/getfile.php/8769/nice/Fujifilm%20-%20X-T30%20III%20-%2014bit%20compressed%20(3:2).RAF), CC0 1.0 Public Domain).*
 
 ---
 
@@ -76,30 +79,30 @@ flowchart LR
 
 Generative image models do not have a calibrated mechanical shutter. When you prompt for `-3.0 EV`, `-1.5 EV`, `+1.5 EV`, and `+3.0 EV`, the model produces *monotonically ordered* exposure steps, but with compressed effective stops and subtle per-channel color shifts:
 
-| Prompted Target | Measured Effective EV (Case Study) | Why Calibration Matters |
+| Prompted Target | Measured Effective EV (`raw.pixls.us #8769`) | Why Calibration Matters |
 | :--- | :---: | :--- |
-| `-3.0 EV` | **-1.30 EV** (R -1.04, G -1.30, B -1.46) | Assuming `-3.0 EV` would over-scale sky radiance by >3× and create severe highlight halos. |
-| `-1.5 EV` | **-0.67 EV** | Empirical midtone fitting (`40–215`) locks the exact per-channel gain and tone curve. |
-| `+1.5 EV` | **+0.27 EV** | Tight near-0 EV brackets naturally dither away 8-bit midtone quantization. |
-| `+3.0 EV` | **+1.08 EV** | Recovers shadow detail cleanly without lifting the noise floor artificially. |
+| `-3.0 EV` | **-1.61 EV** (R -1.61, G -1.61, B -1.57) | Assuming `-3.0 EV` would over-scale sky radiance by >2.6× and create highlight halos. |
+| `-1.5 EV` | **-0.67 EV** (R -0.59, G -0.67, B -0.73) | Empirical midtone fitting (`40–215`) locks the exact per-channel gain and tone curve. |
+| `+1.5 EV` | **-0.10 EV** (R -0.09, G -0.10, B -0.11) | Near-0 EV bracket naturally dithers away 8-bit midtone quantization without blowing highlights. |
+| `+3.0 EV` | **+1.02 EV** (R +0.96, G +1.02, B +1.05) | Recovers shadow detail cleanly without lifting the noise floor artificially. |
 
-By sampling only well-exposed midtone pixels (`40–215` in both anchor and bracket) and fitting a smooth monotonic per-channel transfer function back to linearized sRGB, fusion seams disappear (measured seam gradient ratios `1.06` in highlights and `1.21` in shadows — no visible halos).
+By sampling only well-exposed midtone pixels (`40–215` in both anchor and bracket) and fitting a smooth monotonic per-channel transfer function back to linearized sRGB, fusion seams disappear cleanly.
 
 ---
 
 ## Photographer-Friendly Results
 
-Anonymized case study: **real-world stylized sunset 8-bit JPEG export** (heavily pushed cool blue/violet grade, 13.1% clipped sky highlights, 14.2% crushed shadows) benchmarked against its **original unedited full-frame 14-bit RAW**:
+Public CC0 1.0 benchmark: **stylized pink/violet 8-bit JPEG export** (desert red-rock peaks at golden hour) benchmarked against its **original unedited Fujifilm X-T30 III 14-bit RAW** (`raw.pixls.us #8769`):
 
-| Metric | 8-bit Edited JPEG | NB3 RAW-Lite (Float32 DNG) | Unedited Full-Frame RAW | Photographer Takeaway |
+| Metric | 8-bit Edited JPEG | NB3 RAW-Lite (Float32 DNG) | Unedited Fujifilm RAW | Photographer Takeaway |
 | :--- | :---: | :---: | :---: | :--- |
-| **Highlight Headroom (> 1.0)** | `0.00 EV` (hard-clipped at `1.0`) | **+0.53 EV** (peak `1.441`, ~51% of RAW) | `+1.03 EV` (peak `2.038`) | Recovers real sky gradient & cloud structure (`+3.74 dB` PSNR at `-2.5 EV`). |
-| **Crushed Blacks Recovered** | `14.2%` pixels crushed | **1.6% crushed (~89% recovered)** | Native 14-bit floor | Deep silhouettes & clothing folds lift cleanly in Lightroom. |
-| **Smooth Sky Bit Depth (6.25× stretch)** | `8.01 bits/ch` (`65.7%` comb banding) | **11.99 bits/ch (`0.0%` banding)** | `11.98 bits/ch` (`0.0%` banding) | Completely eliminates 8-bit sky posterization under steep contrast curves. |
-| **Baked-In Color Cast Removal** | B/G error `0.427`, Lab ΔE `13.11` | **B/G error `0.040` (~91% removed)**, ΔE `9.82` | Ground truth (`0.00`) | Reverts stylized cool blue/violet grading back toward neutral twilight. |
-| **White Balance Stress (±2000K)** | ΔE `13.69` (+2000K) / `14.35` (-2000K) | **ΔE `10.93` (+2000K) / `9.59` (-2000K)** | Ground truth | Survives aggressive temperature swings without color-channel clipping. |
-| **Midtone Alignment Drift** | Reference (`0.00 px`) | **0.18 px median** (`0.68 px` mean) | — | Sub-pixel sharp in midtones; preserves original lens detail. |
-| **Lightroom / LibRaw Compatibility** | Native JPEG | **Valid DNG 1.4 LinearRaw float32** | Native RAW | Passes `exiftool`, `tifffile`, and `rawpy`/LibRaw (`RawType.Stack`, 0 NaNs/Infs). |
+| **Highlight Headroom (> 1.0)** | `0.00 EV` (hard-clipped at `1.0`) | **+0.87 EV** (peak `1.831`) | Native 14-bit headroom | Recovers blue sky & cloud gradient (`+1.45 dB` PSNR, ΔE `15.32 → 11.06` at `-2.5 EV`). |
+| **Edit-Reversal (0 EV vs. True RAW)** | ΔE `21.81`, PSNR `16.39 dB` | **ΔE `13.90` (-36%)**, PSNR `17.35 dB` | Ground truth (`0.00`) | Reverts stylized pink/violet sky & magenta cast back to natural blue sky & neutral asphalt. |
+| **Shadow Lift (+2.5 EV)** | ΔE `55.03`, PSNR `8.18 dB` | **ΔE `33.24` (-40%)**, PSNR `10.10 dB` | Ground truth | `+1.92 dB` cleaner shadow recovery without purple shadow color shift. |
+| **Smooth Sky Bit Depth (6.25× stretch)** | `4.05 bits/ch` (`82.5%` comb banding) | **10.69 bits/ch (`2.5%` empty bins)** | `10.60 bits/ch` | Eliminates 8-bit sky posterization under steep Lightroom contrast curves. |
+| **White Balance Stress (±2000K)** | ΔE `21.98` (+2000K) / `24.51` (-2000K) | **ΔE `14.29` (+2000K) / `14.98` (-2000K)** | Ground truth | Survives aggressive temperature swings without channel clipping. |
+| **Alignment & Compatibility** | Native JPEG | **Valid DNG 1.4 LinearRaw float32** (`0.8–2.8 px` flow) | Native `.RAF` | Passes `exiftool`, `tifffile`, and `rawpy`/LibRaw (`RawType.Stack`, 0 NaNs/Infs). |
+| **API Cost (Standard)** | — | **$0.374 / photo** (2K de-edit + 4K 2×2 sprite) | — | Runs end-to-end in ~75s (`~$0.19` via 50% Batch API). |
 
 ---
 
@@ -185,7 +188,7 @@ raw-lite benchmark \
 
 ### 5. Swap Your Own Photo Into the Interactive Web Demo
 
-The interactive darkroom in `docs/` ships with a 100% synthetic procedural HDR seascape so it works immediately with zero personal photos. To pack your own public-safe photo into the GitHub Pages demo (`uint16_log_bin` HDR assets + `docs/demo_manifest.json`):
+The interactive darkroom in `docs/` ships with the real CC0 1.0 Fujifilm X-T30 III 3-way HDR demo (`docs/assets/input_jpeg.jpg`, `raw_lite.bin`, `true_raw.bin`) ready to grade out of the box (and automatically falls back to a built-in procedural HDR seascape if assets are omitted). To pack your own photo into the GitHub Pages demo (`uint16_log_bin` HDR assets + `docs/demo_manifest.json`):
 
 ```bash
 raw-lite prepare-demo \
@@ -209,6 +212,16 @@ RAW-Lite NB3 builds on ideas from recent generative HDR and single-image inverse
 - **LEDiff** (CVPR 2025) — *Latent Exposure Diffusion for High Dynamic Range Reconstruction*
 - **X2HDR** (NeurIPS 2026) — *Generalist Single-Image to HDR Radiance Field Estimation*
 - **Google AI Studio** — *Nano Banana 3 Visual Perception & RGB Contract Prompting Guide*
+
+---
+
+## Sample Photo Attribution
+
+The bundled public demo and benchmark images are derived from a **CC0 1.0 Universal (Public Domain Dedication)** RAW sample from the [raw.pixls.us](https://raw.pixls.us/) Raw Samples Repository:
+
+- **Source:** [raw.pixls.us — ID #8769](https://raw.pixls.us/getfile.php/8769/nice/Fujifilm%20-%20X-T30%20III%20-%2014bit%20compressed%20(3:2).RAF) (uploaded `2025-12-01`)
+- **Camera / Lens:** Fujifilm X-T30 III + Tamron 17–70mm f/2.8 Di III-A VC RXD (`ISO 320, 1/320s, f/5.0, 14-bit compressed RAF`)
+- **License:** [CC0 1.0 Universal (Public Domain)](https://creativecommons.org/publicdomain/zero/1.0/)
 
 ---
 

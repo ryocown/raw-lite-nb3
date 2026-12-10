@@ -118,6 +118,10 @@ def prepare_demo_bundle(
     true_raw_meta = None
     if raw_path is not None and Path(raw_path).exists():
         raw_lin = _decode_raw_linear(Path(raw_path), (tw, th))
+        mid_mask = (jpeg_resized.max(axis=-1) < 235) & (jpeg_resized.min(axis=-1) > 20)
+        if np.any(mid_mask):
+            scale = float(np.median(rl_arr[mid_mask]) / max(float(np.median(raw_lin[mid_mask])), 1e-5))
+            raw_lin = (raw_lin * scale).astype(np.float32)
         true_raw_meta = encode_uint16_log_bin(raw_lin, assets_dir / "true_raw.bin")
         logger.info("Saved demo True RAW binary: %s (peak=%.3f)", assets_dir / "true_raw.bin", float(raw_lin.max()))
 

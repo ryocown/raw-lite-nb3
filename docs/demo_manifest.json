@@ -1,19 +1,35 @@
 {
   "version": 1,
-  "mode": "synthetic",
-  "title": "Twilight Seascape (Synthetic HDR Demo)",
-  "subtitle": "Interactive Synthetic Demo — swap in your own photo via `raw-lite prepare-demo`",
+  "mode": "custom",
+  "title": "Golden-Hour Red-Rock Desert (Fujifilm X-T30 III \u00b7 CC0 1.0)",
+  "subtitle": "Real CC0 1.0 camera RAW (raw.pixls.us #8769) vs. Stylized 8-bit JPEG vs. NB3 32-bit Float RAW-Lite",
   "assets": {
-    "jpeg": null,
-    "raw_lite": null,
-    "true_raw": null
+    "jpeg": "assets/input_jpeg.jpg",
+    "raw_lite": {
+      "format": "uint16_log_bin",
+      "url": "assets/raw_lite.bin",
+      "width": 960,
+      "height": 640,
+      "channels": 3,
+      "min_ev": -12.0,
+      "max_ev": 4.0
+    },
+    "true_raw": {
+      "format": "uint16_log_bin",
+      "url": "assets/true_raw.bin",
+      "width": 960,
+      "height": 640,
+      "channels": 3,
+      "min_ev": -12.0,
+      "max_ev": 4.0
+    }
   },
-  "metrics": {
-    "highlight_headroom_ev": "+0.53 EV",
-    "highlight_raw_recovery": "~51% of RAW",
-    "shadow_recovery": "~89%",
-    "effective_bits": "8.0 -> 12.0 bit",
-    "color_cast_removed": "~91%",
-    "midtone_drift_px": "0.18 px"
+  "metrics": null,
+  "attribution": {
+    "source": "raw.pixls.us Raw Samples Repository (#8769)",
+    "url": "https://raw.pixls.us/getfile.php/8769/nice/Fujifilm%20-%20X-T30%20III%20-%2014bit%20compressed%20(3:2).RAF",
+    "camera": "Fujifilm X-T30 III \u00b7 Tamron 17-70mm f/2.8 (ISO 320, 1/320s, f/5.0)",
+    "license": "CC0 1.0 Universal (Public Domain Dedication)",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
   }
 }
