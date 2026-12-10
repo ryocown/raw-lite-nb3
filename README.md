@@ -7,7 +7,19 @@
 [![Model: Nano Banana 3](https://img.shields.io/badge/Model-gemini--nano--banana--3-orange.svg)](#cost-breakdown)
 [![Output: 32-bit Float Linear DNG](https://img.shields.io/badge/Output-32--bit%20Float%20Linear%20DNG-green.svg)](#architecture--pipeline)
 
-> **[Launch Interactive Darkroom Demo (GitHub Pages)](./docs/index.html)** *(enable GitHub Pages from `/docs` on `main` to host live)* — drag real-time Exposure, Highlights, Shadows, White Balance, and 6.25x Banding Stress-Test sliders in linear float space right in your browser.
+> **[Launch Interactive Darkroom & BYOK Browser App (GitHub Pages)](./docs/index.html)** *(enable GitHub Pages from `/docs` on `main` to host live)* — explore the built-in synthetic HDR demo immediately, or drop any JPEG with your own Gemini API key to generate, grade, and download a real 32-bit Float Linear DNG directly in your browser with zero backend.
+
+---
+
+## 100% Client-Side BYOK Browser App (`docs/`)
+
+No Python install or server required. The static web app in `docs/` runs the entire RAW-Lite pipeline **100% client-side in your browser** (pure zero-build ES modules hosted straight from GitHub Pages):
+
+- **Bring Your Own Key (BYOK) & Zero Backend:** Drop any JPEG and paste your Gemini API key. Your key stays strictly in browser memory (never written to `localStorage` or sent to any third-party proxy) and calls `generativelanguage.googleapis.com` directly from your browser.
+- **In-Browser De-Edit & 2×2 Bracket Engine (`docs/engine/nb3_client.js`):** Runs the optional 2K neutral de-edit pass and 2K/4K 2×2 exposure bracket sprite sheet, slices the 4 brackets locally, and shows a live preview strip with measured EV stops.
+- **Web Worker Optical Flow & Float32 Fusion (`docs/engine/optical_flow.js`, `fuse_worker.js`):** Performs coarse-to-fine pyramidal dense optical flow, empirical monotonic per-channel curve calibration, and 32-bit float HDR radiance fusion off the main thread.
+- **Live Mini-Lightroom Darkroom:** Drag real-time **Exposure**, **Highlights**, **Shadows**, **White Balance**, **6.25× Banding Stress Test**, **3× Loupe**, and **Clipped-Pixel Overlay** sliders over a split-screen wipe comparator with a live RGB histogram.
+- **Direct Browser Linear DNG & 32-bit TIFF Export (`docs/engine/dng_writer.js`):** Pure-JS `DataView` encoder downloads a valid, Lightroom-compatible **32-bit Float Linear DNG (`.dng`)** or **32-bit Linear TIFF (`.tif`)** directly from browser memory — works for both the built-in synthetic demo and your own BYOK photos.
 
 ---
 

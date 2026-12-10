@@ -20,6 +20,7 @@
         <a href="#pipeline">Pipeline &amp; RGB Contract</a>
         <a href="#prompts">Prompt Templates</a>
         <a href="#calculator">Cost Calculator</a>
+        <button type="button" class="btn-primary-amber" id="btn-header-byok" style="padding:6px 12px; font-size:12px;">Try Your Own JPEG (BYOK)</button>
       </nav>
     </div>
   </header>
@@ -34,9 +35,14 @@
             Drag the split wipe and push Exposure, Highlights, Shadows, or the 6.25&times; Banding Stress Test in real-time linear float space.
           </p>
         </div>
-        <div class="dataset-pill" id="dataset-pill">
-          <span class="dataset-dot" id="dataset-dot"></span>
-          <span id="dataset-label">Interactive Synthetic Demo (swap in your own photo via <code>raw-lite prepare-demo</code>)</span>
+        <div class="hero-actions">
+          <button type="button" class="btn-primary-amber" id="btn-open-byok">
+            <span>&#9889; Try Your Own JPEG (BYOK)</span>
+          </button>
+          <div class="dataset-pill" id="dataset-pill">
+            <span class="dataset-dot" id="dataset-dot"></span>
+            <span id="dataset-label">Interactive Synthetic Demo (swap in your own photo via <code>raw-lite prepare-demo</code>)</span>
+          </div>
         </div>
       </div>
     </section>
@@ -102,11 +108,21 @@
           </div>
         </div>
 
+        <div class="bracket-strip-bar" id="bracket-strip-bar">
+          <div class="bracket-strip-head">
+            <strong>NB3 2&times;2 Exposure Brackets (Empirically Calibrated)</strong>
+            <span class="mono" id="bracket-strip-stats"></span>
+          </div>
+          <div class="bracket-strip-grid" id="bracket-strip-grid"></div>
+        </div>
+
         <div class="viewport-footer">
           <span id="viewport-status">Synthetic HDR Scene (960&times;600 float32) &middot; Double-click canvas to center split</span>
           <div class="footer-actions">
             <input type="file" id="file-picker" class="file-input-hidden" multiple accept=".json,.bin,.jpg,.jpeg,.png,.webp" />
-            <button type="button" class="tool-btn" id="btn-load-files">Load Local Files / Bundle</button>
+            <button type="button" class="tool-btn download-dng" id="btn-download-dng" title="Export current 32-bit float RAW-Lite buffer as Lightroom-compatible Linear DNG 1.4">Download Linear DNG (.dng)</button>
+            <button type="button" class="tool-btn" id="btn-download-tif" title="Export current 32-bit float RAW-Lite buffer as uncompressed Linear TIFF">Download 32-bit TIFF (.tif)</button>
+            <button type="button" class="tool-btn" id="btn-load-files">Load Local Files</button>
             <button type="button" class="tool-btn" id="btn-reset-scene" style="display:none;">Back to Synthetic Demo</button>
           </div>
         </div>
@@ -404,6 +420,93 @@
     </div>
   </footer>
 
-  <script src="app.js"></script>
+  <!-- Client-Side BYOK Modal -->
+  <div class="byok-backdrop" id="byok-backdrop" role="dialog" aria-modal="true" aria-labelledby="byok-modal-title">
+    <div class="byok-modal">
+      <div class="byok-modal-head">
+        <h2 id="byok-modal-title">Try Your Own JPEG <span class="brand-tag">100% CLIENT-SIDE BYOK</span></h2>
+        <button type="button" class="byok-close-btn" id="btn-close-byok" aria-label="Close modal">&times;</button>
+      </div>
+      <div class="byok-modal-body">
+        <div class="byok-dropzone" id="byok-dropzone" tabindex="0">
+          <input type="file" id="byok-file-input" class="file-input-hidden" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" />
+          <div id="byok-drop-placeholder">
+            <strong>Drop a JPEG here or click to choose a photo</strong>
+            <p style="margin:5px 0 0; font-size:12px; color:var(--text-secondary);">
+              Auto-downscales above 1600px max edge (or 3840px in 8K mode) for smooth browser memory.
+            </p>
+          </div>
+          <div class="byok-preview-row" id="byok-preview-row" style="display:none;">
+            <img id="byok-preview-img" alt="Selected JPEG preview" />
+            <div>
+              <strong id="byok-file-name">photo.jpg</strong>
+              <div class="mono" id="byok-file-meta" style="font-size:11.5px; color:var(--text-secondary); margin-top:4px;"></div>
+              <div style="font-size:11.5px; color:var(--accent-amber); margin-top:4px;">Click or drop another image to replace</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="byok-field">
+          <label for="byok-api-key">
+            <span>Gemini API Key</span>
+            <span class="mono" style="font-size:11px; color:var(--text-muted);">gemini-nano-banana-3</span>
+          </label>
+          <input
+            type="password"
+            id="byok-api-key"
+            class="byok-input"
+            placeholder="Paste your Gemini API key"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <div class="byok-privacy-note">
+            Key stays in browser memory only &mdash; never saved to localStorage or sent to any third-party server. Calls <code>generativelanguage.googleapis.com</code> directly from your browser.
+          </div>
+        </div>
+
+        <div class="byok-options-grid">
+          <div class="calc-check-row" style="margin:0;">
+            <label>
+              <input type="checkbox" id="byok-deedit" checked />
+              <span>Reverse Baked-In Edits (2K De-Edit)</span>
+            </label>
+          </div>
+          <div class="byok-field" style="gap:4px;">
+            <label for="byok-sprite-size" style="font-size:11.5px; color:var(--text-secondary);">Bracket Sprite Quality</label>
+            <select id="byok-sprite-size" class="calc-select">
+              <option value="2K">2K Fast (~1K output)</option>
+              <option value="4K" selected>4K Sprite (Default &mdash; ~2K output)</option>
+              <option value="8K">8K Experimental (~4K output / 8K sprite)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="byok-8k-warning" id="byok-8k-warning" role="alert">
+          <strong>Memory Warning:</strong> Experimental 8K mode uses ~500 MB+ RAM in-browser and may crash the tab (especially on mobile).
+        </div>
+
+        <div class="byok-cost-bar">
+          <span id="byok-cost-desc">Estimated NB3 API cost (2K De-Edit + 4K 2&times;2 Sprite)</span>
+          <span class="byok-cost-val" id="byok-cost-val">~$0.37</span>
+        </div>
+
+        <div class="byok-status-box" id="byok-status-box">
+          <div class="byok-status-text" id="byok-status-text">Ready...</div>
+          <div class="byok-progress-track">
+            <div class="byok-progress-fill" id="byok-progress-fill"></div>
+          </div>
+          <div class="bracket-strip-grid" id="byok-modal-brackets" style="display:none; margin-top:4px;"></div>
+          <div class="byok-error-text" id="byok-error-text"></div>
+        </div>
+
+        <div class="byok-modal-actions">
+          <button type="button" class="tool-btn" id="btn-byok-cancel">Close</button>
+          <button type="button" class="btn-primary-amber" id="btn-byok-run">Run RAW-Lite in Browser</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
 </body>
 </html>

@@ -1086,6 +1086,348 @@ input[type="range"]::-moz-range-thumb {
   gap: 12px;
 }
 
+/* ---------- BYOK CTA, Export Buttons & Modal ---------- */
+
+.btn-primary-amber {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 15px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--accent-amber-bright);
+  background: linear-gradient(135deg, var(--accent-amber), #c8741c);
+  color: #0b0c0e;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 18px rgba(232, 155, 60, 0.28);
+  transition: transform 0.12s ease, filter 0.15s ease;
+}
+
+.btn-primary-amber:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.btn-primary-amber:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.tool-btn.download-dng {
+  border-color: rgba(56, 201, 176, 0.48);
+  background: var(--accent-teal-dim);
+  color: var(--accent-teal);
+  font-weight: 600;
+}
+
+.tool-btn.download-dng:hover {
+  background: rgba(56, 201, 176, 0.24);
+  color: #7ee8d6;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* 4-Bracket Preview Strip (shown below darkroom canvas after BYOK run) */
+
+.bracket-strip-bar {
+  display: none;
+  padding: 12px 14px;
+  background: #0d0f13;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.bracket-strip-bar.visible {
+  display: block;
+}
+
+.bracket-strip-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.bracket-strip-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+.bracket-thumb-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.bracket-thumb-card img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: #07080a;
+}
+
+.bracket-thumb-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 8px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-secondary);
+}
+
+.bracket-thumb-meta .measured {
+  color: var(--accent-teal);
+  font-weight: 600;
+}
+
+/* BYOK Modal */
+
+.byok-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(6, 7, 10, 0.8);
+  backdrop-filter: blur(8px);
+  display: none;
+  place-items: center;
+  padding: 20px;
+  overflow-y: auto;
+}
+
+.byok-backdrop.open {
+  display: grid;
+}
+
+.byok-modal {
+  width: 100%;
+  max-width: 660px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7);
+  overflow: hidden;
+}
+
+.byok-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 15px 18px;
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.byok-modal-head h2 {
+  margin: 0;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.byok-close-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-base);
+  color: var(--text-secondary);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.byok-close-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.byok-modal-body {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.byok-dropzone {
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-base);
+  padding: 18px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.byok-dropzone:hover,
+.byok-dropzone.drag-over {
+  border-color: var(--accent-amber);
+  background: rgba(232, 155, 60, 0.06);
+}
+
+.byok-preview-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+}
+
+.byok-preview-row img {
+  width: 84px;
+  height: 84px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  border: 1px solid var(--border-strong);
+  background: #07080a;
+}
+
+.byok-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.byok-field label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.byok-input {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-base);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.byok-input:focus {
+  outline: none;
+  border-color: var(--accent-amber);
+}
+
+.byok-privacy-note {
+  font-size: 11.5px;
+  color: var(--accent-teal);
+  background: var(--accent-teal-dim);
+  border: 1px solid rgba(56, 201, 176, 0.25);
+  border-radius: var(--radius-sm);
+  padding: 7px 10px;
+}
+
+.byok-8k-warning {
+  display: none;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #ffb4a9;
+  background: rgba(255, 69, 58, 0.14);
+  border: 1px solid rgba(255, 69, 58, 0.55);
+  border-radius: var(--radius-sm);
+  padding: 9px 12px;
+}
+
+.byok-8k-warning.visible {
+  display: block;
+}
+
+.byok-options-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.byok-cost-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-base);
+  border: 1px solid var(--border-subtle);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.byok-cost-val {
+  color: var(--accent-amber-bright);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.byok-status-box {
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: #0c0e12;
+  border: 1px solid var(--border-strong);
+}
+
+.byok-status-box.visible {
+  display: flex;
+}
+
+.byok-progress-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: #20252f;
+  overflow: hidden;
+}
+
+.byok-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--accent-amber), var(--accent-teal));
+  transition: width 0.25s ease;
+}
+
+.byok-status-text {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-primary);
+}
+
+.byok-error-text {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--clip-hi);
+  display: none;
+}
+
+.byok-error-text.visible {
+  display: block;
+}
+
+.byok-modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 4px;
+}
+
 /* ---------- Responsive ---------- */
 
 @media (max-width: 1080px) {

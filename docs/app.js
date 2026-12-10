@@ -1,10 +1,17 @@
 /* ==========================================================================
    RAW-Lite NB3 — Client-Side 32-bit Float Linear Darkroom Engine
-   Zero dependencies, zero build step, 100% client-side.
+   Zero dependencies, zero build step, 100% client-side ES Module.
    ========================================================================== */
 
-(function () {
-  "use strict";
+import {
+  generateBracketsInBrowser,
+  estimateRunCost,
+} from "./engine/nb3_client.js";
+import {
+  encodeLinearDng,
+  encodeLinearTiff,
+  downloadUint8Array,
+} from "./engine/dng_writer.js";
 
   // ------------------------------------------------------------------------
   // 1. Precomputed Color Space LUTs (Fast 60fps Float32 -> sRGB)
@@ -1376,11 +1383,392 @@ Smooth continuous depth gradients with crisp silhouette boundaries. No text, no 
   });
 
   // ------------------------------------------------------------------------
-  // 12. Boot
+  // 12. Direct Browser DNG / TIFF Export & Client-Side BYOK Engine
+  // ------------------------------------------------------------------------
+
+  function rgbaToLinearFloat32(rgba, w, h) {
+    const out = new Float32Array(w * h * 3);
+    for (let i = 0, j = 0; i < rgba.length; i += 4, j += 3) {
+      out[j] = SRGB8_TO_LIN[rgba[i]];
+      out[j + 1] = SRGB8_TO_LIN[rgba[i + 1]];
+      out[j + 2] = SRGB8_TO_LIN[rgba[i + 2]];
+    }
+    return out;
+  }
+
+  function sanitizeFilename(title) {
+    return (
+      (title || "raw_lite")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "_")
+        .replace(/^_+|_+$/g, "")
+        .slice(0, 48) || "raw_lite"
+    );
+  }
+
+  const elBtnDownloadDng = document.getElementById("btn-download-dng");
+  const elBtnDownloadTif = document.getElementById("btn-download-tif");
+
+  function handleExport(kind) {
+    if (!state.scene || !state.scene.rawLite) return;
+    const btn = kind === "dng" ? elBtnDownloadDng : elBtnDownloadTif;
+    const origText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "Encoding 32-bit float...";
+
+    setTimeout(() => {
+      try {
+        const { rawLite, width, height, title } = state.scene;
+        const base = sanitizeFilename(title);
+        if (kind === "dng") {
+          const bytes = encodeLinearDng(rawLite, width, height);
+          downloadUint8Array(bytes, base + "_raw_lite.dng", "image/x-adobe-dng");
+        } else {
+          const bytes = encodeLinearTiff(rawLite, width, height);
+          downloadUint8Array(bytes, base + "_raw_lite.tif", "image/tiff");
+        }
+      } catch (err) {
+        alert("Export failed: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = origText;
+      }
+    }, 20);
+  }
+
+  elBtnDownloadDng.addEventListener("click", () => handleExport("dng"));
+  elBtnDownloadTif.addEventListener("click", () => handleExport("tif"));
+
+  // BYOK Modal & Controls
+  const elByokBackdrop = document.getElementById("byok-backdrop");
+  const elBtnOpenByok = document.getElementById("btn-open-byok");
+  const elBtnHeaderByok = document.getElementById("btn-header-byok");
+  const elBtnCloseByok = document.getElementById("btn-close-byok");
+  const elBtnCancelByok = document.getElementById("btn-byok-cancel");
+  const elBtnRunByok = document.getElementById("btn-byok-run");
+
+  const elByokDropzone = document.getElementById("byok-dropzone");
+  const elByokFileInput = document.getElementById("byok-file-input");
+  const elByokDropPlaceholder = document.getElementById("byok-drop-placeholder");
+  const elByokPreviewRow = document.getElementById("byok-preview-row");
+  const elByokPreviewImg = document.getElementById("byok-preview-img");
+  const elByokFileName = document.getElementById("byok-file-name");
+  const elByokFileMeta = document.getElementById("byok-file-meta");
+
+  const elByokApiKey = document.getElementById("byok-api-key");
+  const elByokDeedit = document.getElementById("byok-deedit");
+  const elByokSpriteSize = document.getElementById("byok-sprite-size");
+  const elByok8kWarning = document.getElementById("byok-8k-warning");
+  const elByokCostDesc = document.getElementById("byok-cost-desc");
+  const elByokCostVal = document.getElementById("byok-cost-val");
+
+  const elByokStatusBox = document.getElementById("byok-status-box");
+  const elByokStatusText = document.getElementById("byok-status-text");
+  const elByokProgressFill = document.getElementById("byok-progress-fill");
+  const elByokModalBrackets = document.getElementById("byok-modal-brackets");
+  const elByokErrorText = document.getElementById("byok-error-text");
+
+  const elBracketStripBar = document.getElementById("bracket-strip-bar");
+  const elBracketStripStats = document.getElementById("bracket-strip-stats");
+  const elBracketStripGrid = document.getElementById("bracket-strip-grid");
+
+  let byokSelectedFile = null;
+  let byokPreviewUrl = null;
+  let byokRunning = false;
+  let activeFuseWorker = null;
+
+  function openByokModal() {
+    elByokBackdrop.classList.add("open");
+    updateByokCost();
+  }
+
+  function closeByokModal() {
+    if (byokRunning) return;
+    elByokBackdrop.classList.remove("open");
+  }
+
+  elBtnOpenByok.addEventListener("click", openByokModal);
+  elBtnHeaderByok.addEventListener("click", openByokModal);
+  elBtnCloseByok.addEventListener("click", closeByokModal);
+  elBtnCancelByok.addEventListener("click", closeByokModal);
+  elByokBackdrop.addEventListener("click", (e) => {
+    if (e.target === elByokBackdrop) closeByokModal();
+  });
+
+  function updateByokCost() {
+    const runDeEdit = elByokDeedit.checked;
+    const spriteSize = elByokSpriteSize.value;
+    const is8k = spriteSize === "8K";
+    elByok8kWarning.classList.toggle("visible", is8k);
+
+    const cost = estimateRunCost({ runDeEdit, deeditSize: "2K", spriteSize });
+    const parts = [];
+    if (runDeEdit) parts.push("2K De-Edit");
+    parts.push(spriteSize + " 2\u00d72 Sprite");
+    elByokCostDesc.textContent = "Estimated NB3 API cost (" + parts.join(" + ") + ")";
+    elByokCostVal.textContent = "~$" + cost.toFixed(2);
+  }
+
+  elByokDeedit.addEventListener("change", updateByokCost);
+  elByokSpriteSize.addEventListener("change", updateByokCost);
+
+  function setByokFile(file) {
+    if (!file) return;
+    if (!/^image\//i.test(file.type) && !/\.(jpe?g|png|webp)$/i.test(file.name)) {
+      showByokError("Please select a JPEG, PNG, or WebP image file.");
+      return;
+    }
+    byokSelectedFile = file;
+    if (byokPreviewUrl) URL.revokeObjectURL(byokPreviewUrl);
+    byokPreviewUrl = URL.createObjectURL(file);
+
+    elByokPreviewImg.onload = () => {
+      const w = elByokPreviewImg.naturalWidth;
+      const h = elByokPreviewImg.naturalHeight;
+      const kb = Math.round(file.size / 1024);
+      elByokFileMeta.textContent = w + "\u00d7" + h + " px \u00b7 " + kb + " KB";
+    };
+    elByokPreviewImg.src = byokPreviewUrl;
+    elByokFileName.textContent = file.name;
+    elByokDropPlaceholder.style.display = "none";
+    elByokPreviewRow.style.display = "flex";
+    elByokErrorText.classList.remove("visible");
+  }
+
+  elByokDropzone.addEventListener("click", () => elByokFileInput.click());
+  elByokDropzone.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      elByokFileInput.click();
+    }
+  });
+  elByokFileInput.addEventListener("change", () => {
+    if (elByokFileInput.files && elByokFileInput.files[0]) {
+      setByokFile(elByokFileInput.files[0]);
+    }
+    elByokFileInput.value = "";
+  });
+  elByokDropzone.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    elByokDropzone.classList.add("drag-over");
+  });
+  elByokDropzone.addEventListener("dragleave", () => {
+    elByokDropzone.classList.remove("drag-over");
+  });
+  elByokDropzone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    elByokDropzone.classList.remove("drag-over");
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+      setByokFile(e.dataTransfer.files[0]);
+    }
+  });
+
+  function setByokStatus(message, fraction) {
+    elByokStatusBox.classList.add("visible");
+    elByokStatusText.textContent = message;
+    elByokProgressFill.style.width = Math.max(0, Math.min(100, Math.round(fraction * 100))) + "%";
+  }
+
+  function showByokError(msg) {
+    elByokStatusBox.classList.add("visible");
+    elByokErrorText.textContent = msg;
+    elByokErrorText.classList.add("visible");
+  }
+
+  function renderBracketCards(container, brackets, measuredEvs) {
+    container.innerHTML = "";
+    const measuredByTarget = new Map();
+    if (Array.isArray(measuredEvs)) {
+      for (const m of measuredEvs) measuredByTarget.set(m.targetEv, m);
+    }
+    for (const b of brackets) {
+      const card = document.createElement("div");
+      card.className = "bracket-thumb-card";
+      const img = document.createElement("img");
+      img.src = b.previewDataUrl;
+      img.alt = "Bracket " + b.targetEv + " EV";
+      const meta = document.createElement("div");
+      meta.className = "bracket-thumb-meta";
+      const targetStr = (b.targetEv >= 0 ? "+" : "") + b.targetEv.toFixed(1) + " EV";
+      const m = measuredByTarget.get(b.targetEv);
+      const measStr =
+        m && typeof m.measuredEv === "number"
+          ? "meas " + (m.measuredEv >= 0 ? "+" : "") + m.measuredEv.toFixed(2) + " EV"
+          : "calibrating...";
+      meta.innerHTML = "<span>" + targetStr + '</span><span class="measured">' + measStr + "</span>";
+      card.appendChild(img);
+      card.appendChild(meta);
+      container.appendChild(card);
+    }
+  }
+
+  function runFuseWorker(payload, transferables, onProgress) {
+    return new Promise((resolve, reject) => {
+      if (activeFuseWorker) {
+        activeFuseWorker.terminate();
+        activeFuseWorker = null;
+      }
+      const worker = new Worker("./engine/fuse_worker.js", { type: "module" });
+      activeFuseWorker = worker;
+
+      worker.onmessage = (e) => {
+        const msg = e.data;
+        if (!msg) return;
+        if (msg.type === "progress") {
+          if (onProgress) onProgress(msg);
+        } else if (msg.type === "done") {
+          worker.terminate();
+          activeFuseWorker = null;
+          resolve(msg);
+        } else if (msg.type === "error") {
+          worker.terminate();
+          activeFuseWorker = null;
+          reject(new Error(msg.message || "Fusion worker failed"));
+        }
+      };
+      worker.onerror = (err) => {
+        worker.terminate();
+        activeFuseWorker = null;
+        reject(new Error(err.message || "Fusion worker crashed"));
+      };
+      worker.postMessage(payload, transferables);
+    });
+  }
+
+  elBtnRunByok.addEventListener("click", async () => {
+    if (byokRunning) return;
+    const apiKey = elByokApiKey.value.trim();
+    if (!byokSelectedFile) {
+      showByokError("Please select or drop a JPEG photo first.");
+      return;
+    }
+    if (!apiKey) {
+      showByokError("Please enter your Gemini API key (stays in browser memory only).");
+      return;
+    }
+
+    const runDeEdit = elByokDeedit.checked;
+    const spriteSize = elByokSpriteSize.value;
+    const maxEdge = spriteSize === "8K" ? 3840 : 1600;
+
+    byokRunning = true;
+    elBtnRunByok.disabled = true;
+    elBtnCloseByok.disabled = true;
+    elBtnCancelByok.disabled = true;
+    elByokErrorText.classList.remove("visible");
+    elByokModalBrackets.style.display = "none";
+
+    try {
+      setByokStatus(
+        runDeEdit ? "Step 1/4: Generating neutral 2K de-edit via NB3..." : "Step 1/3: Generating 2x2 exposure brackets via NB3...",
+        0.08
+      );
+
+      const gen = await generateBracketsInBrowser({
+        apiKey,
+        imageBlobOrDataUrl: byokSelectedFile,
+        maxEdge,
+        runDeEdit,
+        deeditSize: "2K",
+        spriteSize,
+        onProgress: ({ message, fraction }) => {
+          setByokStatus(message, 0.08 + (fraction || 0) * 0.48);
+        },
+      });
+
+      // Show sliced brackets immediately while Web Worker aligns & fuses
+      elByokModalBrackets.style.display = "grid";
+      renderBracketCards(elByokModalBrackets, gen.brackets, null);
+
+      // Build Left 8-bit linear buffer BEFORE transferring anchorRgba to worker
+      const jpegLin = rgbaToLinearFloat32(gen.anchorRgba, gen.width, gen.height);
+
+      setByokStatus("Aligning brackets & calibrating empirical curves in Web Worker...", 0.6);
+
+      const workerBrackets = gen.brackets.map((b) => ({
+        targetEv: b.targetEv,
+        rgba: b.rgba,
+      }));
+      const transferables = [gen.anchorRgba.buffer];
+      if (gen.deeditedRgba) transferables.push(gen.deeditedRgba.buffer);
+      for (const wb of workerBrackets) transferables.push(wb.rgba.buffer);
+
+      const fused = await runFuseWorker(
+        {
+          type: "fuse",
+          width: gen.width,
+          height: gen.height,
+          anchorRgba: gen.anchorRgba,
+          deeditedRgba: gen.deeditedRgba,
+          brackets: workerBrackets,
+        },
+        transferables,
+        ({ message, fraction }) => {
+          setByokStatus(message, 0.6 + (fraction || 0) * 0.38);
+        }
+      );
+
+      setByokStatus("Fusion complete! Loading 32-bit float RAW-Lite into Darkroom...", 1.0);
+
+      // Update bracket preview strip beneath the Darkroom canvas with empirically measured EVs
+      renderBracketCards(elBracketStripGrid, gen.brackets, fused.stats && fused.stats.measuredEvs);
+      if (fused.stats) {
+        const s = fused.stats;
+        elBracketStripStats.textContent =
+          "Peak " +
+          (s.peakRadiance || 1).toFixed(2) +
+          "x · HDR >1.0: " +
+          ((s.hdrFraction || 0) * 100).toFixed(1) +
+          "% · Mean flow drift: " +
+          (s.meanDriftPx || 0).toFixed(2) +
+          " px · " +
+          Math.round(s.elapsedMs || 0) +
+          " ms";
+      }
+      elBracketStripBar.classList.add("visible");
+
+      // Load original JPEG (Left) vs fused 32-bit Float RAW-Lite (Right) into Darkroom
+      applyScene({
+        width: fused.width,
+        height: fused.height,
+        title: byokSelectedFile.name + " (BYOK RAW-Lite)",
+        subtitle: "Fused 100% locally in browser via NB3 + Web Worker",
+        isSynthetic: false,
+        jpeg: jpegLin,
+        rawLite: fused.linearRgb,
+        trueRaw: null,
+      });
+
+      setSliders(0, 0, 0, 0);
+      setBanding(false);
+      state.splitPos = 0.5;
+      scheduleRender();
+
+      byokRunning = false;
+      elBtnRunByok.disabled = false;
+      elBtnCloseByok.disabled = false;
+      elBtnCancelByok.disabled = false;
+      closeByokModal();
+    } catch (err) {
+      byokRunning = false;
+      elBtnRunByok.disabled = false;
+      elBtnCloseByok.disabled = false;
+      elBtnCancelByok.disabled = false;
+      showByokError(err && err.message ? err.message : String(err));
+    }
+  });
+
+  // Hide bracket strip when resetting back to synthetic scene
+  elBtnResetScene.addEventListener("click", () => {
+    elBracketStripBar.classList.remove("visible");
+  });
+
+  // ------------------------------------------------------------------------
+  // 13. Boot
   // ------------------------------------------------------------------------
 
   syncSliderReadouts();
   setPromptTab("sprite");
   updateCalculator();
+  updateByokCost();
   tryLoadManifest();
-})();
