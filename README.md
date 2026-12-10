@@ -5,8 +5,8 @@ Turn a stylized 8-bit JPEG back into a **32-bit float Linear DNG** for Lightroom
 [![Live Interactive Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-amber?style=for-the-badge)](https://ryocown.github.io/raw-lite-nb3/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](LICENSE)
 
-> **Try it now → [ryocown.github.io/raw-lite-nb3](https://ryocown.github.io/raw-lite-nb3/)**
-> Play with the pre-baked CC0 demo immediately, or drop your own JPEG + Gemini API key in-browser (zero backend, key stays in memory) to grade and download a real 32-bit float Linear DNG.
+**[Try the live demo → ryocown.github.io/raw-lite-nb3](https://ryocown.github.io/raw-lite-nb3/)**
+Play with the pre-baked CC0 sample immediately, or drop your own JPEG + Gemini API key in-browser (zero backend, key stays in memory) to grade and download a real 32-bit float Linear DNG.
 
 ![Original CC0 RAW vs Stylized 8-bit JPEG vs Recovered NB3 RAW-Lite](docs/assets/triptych.jpg)
 
@@ -14,16 +14,14 @@ Turn a stylized 8-bit JPEG back into a **32-bit float Linear DNG** for Lightroom
 
 ## Results at a Glance
 
-Benchmarked on a heavily stylized pink/violet 8-bit JPEG export vs. its unedited **Fujifilm X-T30 III 14-bit RAW** ([raw.pixls.us #8769](https://raw.pixls.us/getfile.php/8769/nice/Fujifilm%20-%20X-T30%20III%20-%2014bit%20compressed%20(3:2).RAF), CC0 1.0) — **$0.374 / photo**:
+Benchmarked on a heavily stylized pink/violet 8-bit JPEG export against its unedited **Fujifilm X-T30 III 14-bit RAW** ([raw.pixls.us #8769](https://raw.pixls.us/getfile.php/8769/nice/Fujifilm%20-%20X-T30%20III%20-%2014bit%20compressed%20(3:2).RAF), CC0 1.0) — **$0.374 / photo**:
 
-| Metric | 8-bit Edited JPEG | NB3 RAW-Lite (Float32 DNG) | True 14-bit RAW |
-| :--- | :---: | :---: | :---: |
-| **Highlight Headroom (> 1.0)** | `0.00 EV` (clipped) | **+0.87 EV** (`1.831` peak) | Native 14-bit |
-| **Edit Reversal (0 EV vs. RAW)** | ΔE `21.81` | **ΔE `13.90` (-36%)** | `0.00` |
-| **Highlights (-2.5 EV)** | `19.64 dB` / ΔE `15.32` | **21.09 dB (+1.45 dB)** / ΔE `11.06` | Ground truth |
-| **Shadows (+2.5 EV)** | `8.18 dB` / ΔE `55.03` | **10.10 dB (+1.92 dB)** / ΔE `33.24` | Ground truth |
-| **Smooth Sky Bit Depth (6.25× stretch)** | `4.05 bits/ch` (`82.5%` banding) | **10.69 bits/ch (`2.5%` banding)** | `10.60 bits/ch` |
-| **Lightroom / LibRaw DNG** | — | **Valid DNG 1.4 LinearRaw float32** | Native `.RAF` |
+| Test | 8-bit Edited JPEG | NB3 RAW-Lite |
+| :--- | :--- | :--- |
+| **Highlight headroom** | 0 EV (clipped at white) | **+0.87 EV** above white |
+| **Edit reversal (0 EV vs. RAW)** | ΔE 21.8 | **ΔE 13.9** (-36% color error) |
+| **Shadows (+2.5 EV lift)** | ΔE 55.0 / 8.2 dB | **ΔE 33.2 / 10.1 dB** (-40% error) |
+| **Sky banding (6.25× stretch)** | 4.1 eff. bits (82.5% empty bins) | **10.7 eff. bits** (2.5% empty; matches RAW's 10.6) |
 
 ![3x3 Stress Test: 8-bit JPEG vs NB3 RAW-Lite vs True RAW](docs/assets/comparison.jpg)
 
@@ -40,10 +38,10 @@ flowchart LR
     E --> F[Float32 Linear DNG / TIFF]
 ```
 
-- **Zero-Shot De-Edit + 2×2 Exposure Sprite:** An optional 2K de-edit pass strips baked-in color grading; a single 4K API call then generates four pixel-locked exposure brackets (`-3`, `-1.5`, `+1.5`, `+3 EV`) in a borderless 2×2 grid.
+- **Zero-Shot De-Edit + 2×2 Exposure Sprite:** An optional 2K de-edit pass strips baked-in color grading; a single 4K API call then generates four pixel-locked exposure brackets (-3, -1.5, +1.5, +3 EV) in a borderless 2×2 grid.
 - **Sub-Pixel Optical Flow:** OpenCV DIS optical flow (or pyramidal Lucas-Kanade in the browser Web Worker) aligns each bracket onto the anchor with clipped-region damping.
-- **Empirical Curve Calibration:** Prompted EV ≠ real EV (e.g., asking for `-3 / -1.5 / +1.5 / +3 EV` measured `-1.61 / -0.67 / -0.10 / +1.02 EV`). Fitting monotonic per-channel curves on midtones (`40–215`) eliminates seams and halos.
-- **32-bit Float HDR Fusion & Linear DNG:** Blends midtones (dithering away 8-bit quantization) while handing clipped highlights (`> 1.0`) and crushed shadows to the calibrated brackets, exporting a valid uncompressed **DNG 1.4 `LinearRaw` float32** file.
+- **Empirical Curve Calibration:** Prompted EV ≠ real EV (asking for -3 / -1.5 / +1.5 / +3 EV measured -1.61 / -0.67 / -0.10 / +1.02 EV). Fitting monotonic per-channel curves on well-exposed midtones (40–215) eliminates seams and halos.
+- **32-bit Float HDR Fusion & Linear DNG:** Blends midtones (dithering away 8-bit quantization) while handing clipped highlights and crushed shadows to the calibrated brackets, exporting a Lightroom-compatible uncompressed DNG 1.4 (`LinearRaw`, float32).
 
 ---
 
@@ -77,7 +75,7 @@ raw-lite prepare-demo --jpeg photo.jpg --raw-lite output/raw_lite.tif --out-dir 
 Typical run: **$0.374 / photo** (2K de-edit + 4K 2×2 sprite) or **$0.441** with optional 1K depth map.
 
 - **Generative reconstruction ≠ sensor truth:** Clipped clouds and crushed shadows are plausibly synthesized, not physically recovered photons — great for photography, not for forensics.
-- **Extreme stretches:** Aggressive `+2.5 EV` shadow pushes can show subtle generative micro-grain vs. base-ISO 14-bit RAW.
+- **Extreme stretches:** Aggressive +2.5 EV shadow pushes can show subtle generative micro-grain compared to base-ISO 14-bit RAW.
 - **Browser 8K mode:** Experimental 8K sprite fusion uses ~500 MB+ RAM in-browser and may crash mobile tabs (4K default is recommended).
 
 ---
@@ -85,5 +83,5 @@ Typical run: **$0.374 / photo** (2K de-edit + 4K 2×2 sprite) or **$0.441** with
 ## Prior Art & Attribution
 
 - **Prior Art:** LinearGen (CVPR 2026), BracketDiffusion (Eurographics 2025), LEDiff (CVPR 2025), X2HDR (NeurIPS 2026), and Google AI Studio's Nano Banana 3 Visual Perception guide.
-- **Demo Sample:** [raw.pixls.us #8769](https://raw.pixls.us/getfile.php/8769/nice/Fujifilm%20-%20X-T30%20III%20-%2014bit%20compressed%20(3:2).RAF) — Fujifilm X-T30 III + Tamron 17–70mm f/2.8 (`ISO 320, 1/320s, f/5.0`, uploaded 2025-12-01), dedicated to the public domain under [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
+- **Demo Sample:** [raw.pixls.us #8769](https://raw.pixls.us/getfile.php/8769/nice/Fujifilm%20-%20X-T30%20III%20-%2014bit%20compressed%20(3:2).RAF) — Fujifilm X-T30 III + Tamron 17–70mm f/2.8 (ISO 320, 1/320s, f/5.0, uploaded 2025-12-01), dedicated to the public domain under [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
 - **License:** [MIT](LICENSE)
