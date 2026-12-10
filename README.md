@@ -12,6 +12,14 @@ Play with the pre-baked CC0 sample immediately, or drop your own JPEG + Gemini A
 
 ---
 
+## Why / The Idea
+
+Inspired by Google AI Studio's *Visual Perception with Nano Banana 3* guide (using "RGB contracts" to encode physical signals into standard 8-bit RGB channels), this project started with a simple question: an 8-bit JPEG has very limited editability because highlight headroom, shadow depth, and wide color spaces have already been compressed away — can Nano Banana 3 interpret a finished JPEG and expand those spaces back out into a Lightroom-editable "RAW-lite"?
+
+Because NB3's decoder still outputs 8-bit images — and VAE noise breaks naive 16-bit bit-packing across channels — we sidestep the 8-bit ceiling by asking NB3 for a neutral de-edit pass plus a 2×2 sheet of pixel-aligned exposure brackets. We then empirically calibrate each bracket's actual tone curve against the anchor and fuse them into a 32-bit float Linear DNG.
+
+---
+
 ## Results at a Glance
 
 Benchmarked on a heavily stylized pink/violet 8-bit JPEG export against its unedited **Fujifilm X-T30 III 14-bit RAW** ([raw.pixls.us #8769](https://raw.pixls.us/getfile.php/8769/nice/Fujifilm%20-%20X-T30%20III%20-%2014bit%20compressed%20(3:2).RAF), CC0 1.0) — **$0.374 / photo**:
