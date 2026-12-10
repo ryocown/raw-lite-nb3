@@ -72,7 +72,7 @@ def _decode_raw_linear(raw_path: Path, target_size: tuple[int, int]) -> np.ndarr
             gamma=(1, 1),
             no_auto_bright=True,
             use_camera_wb=True,
-            highlight_mode=rawpy.HighlightMode.Unclip,
+            highlight_mode=getattr(rawpy.HighlightMode, "Unclip", rawpy.HighlightMode.Ignore),
         )
     lin = rgb16.astype(np.float32) / 65535.0
     tw, th = target_size
